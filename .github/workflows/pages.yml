@@ -1,0 +1,52 @@
+# Publishes the home page (only) to GitHub Pages.
+# Google Analytics: set the repository variable GA_MEASUREMENT_ID
+# (Settings > Secrets and variables > Actions > Variables).
+name: Publish home page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/templates/home.html"
+      - "app/static/css/home.css"
+      - "app/static/js/home.js"
+      - "app/static/img/home/**"
+      - "build_site.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install jinja2
+      - run: python build_site.py
+        env:
+          GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

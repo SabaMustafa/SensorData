@@ -100,6 +100,9 @@ class Config:
     DASHBOARD_TITLE = "BeeHive Monitoring"
     DASHBOARD_SUBTITLE = "Live hive camera, queen detection and sensor monitoring"
 
+    # Google Analytics 4 measurement ID for the home page (e.g. G-XXXXXXXXXX); empty = off
+    GA_MEASUREMENT_ID = os.getenv("GA_MEASUREMENT_ID", "")
+
 
 class TestConfig(Config):
     TESTING = True

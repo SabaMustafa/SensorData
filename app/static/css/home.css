@@ -205,6 +205,7 @@ figcaption { font-size: 14px; color: var(--ink-soft); margin-top: 10px; }
 }
 .footer p { margin: 4px 0 0; }
 .footer a { color: var(--honey); }
+.footer .contact { display: flex; gap: 0.4em; }
 .footer .muted { color: rgba(217, 207, 191, 0.6); }
 .support-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; padding: 0; }
 .support-list li { border: 1px solid rgba(224, 155, 45, 0.45); color: #f3ece0; border-radius: 999px; padding: 4px 12px; font-size: 14px; }

@@ -1,3 +1,6 @@
+{#- static_site: rendered by build_site.py for GitHub Pages, without the live dashboard #}
+{%- macro asset(path) -%}{{ ('static/' ~ path) if static_site else url_for('static', filename=path) }}{%- endmacro -%}
+{%- macro img(name) -%}{{ asset('img/home/' ~ name) }}{%- endmacro -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,10 +11,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/home.css') }}">
+{%- if ga_id %}
+    <!-- Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_id }}"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag("js", new Date());
+        gtag("config", "{{ ga_id }}");
+    </script>
+{%- endif %}
 </head>
 <body>
-{%- macro img(name) -%}{{ url_for('static', filename='img/home/' ~ name) }}{%- endmacro -%}
 
 <!-- NAVIGATION -->
 <header class="nav" id="nav">
@@ -22,10 +34,16 @@
     <nav class="nav-links" aria-label="Sections">
         <a href="#why">Why it matters</a>
         <a href="#research">Research</a>
+        {%- if not static_site %}
         <a href="#publications">Publications</a>
+        {%- endif %}
         <a href="#prototype">Prototype</a>
         <a href="#team">Team</a>
+        {%- if static_site %}
+        <a class="btn btn-small" href="#publications">Publications</a>
+        {%- else %}
         <a class="btn btn-small" href="{{ url_for('dashboard.dashboard') }}">Live dashboard</a>
+        {%- endif %}
     </nav>
 </header>
 
@@ -38,7 +56,11 @@
         <p class="lead">We build AI that hears colony stress and finds the queen bee in real time. Ordinary microphones and cameras become continuous, non-invasive hive monitors.</p>
         <div class="hero-actions">
             <a class="btn" href="#research">Explore the research</a>
+            {%- if static_site %}
+            <a class="btn btn-ghost" href="#prototype">See the prototype</a>
+            {%- else %}
             <a class="btn btn-ghost" href="{{ url_for('dashboard.dashboard') }}">Open the live dashboard</a>
+            {%- endif %}
         </div>
     </div>
     <dl class="hero-stats">
@@ -213,6 +235,7 @@
         </figure>
     </div>
 
+    {%- if not static_site %}
     <div class="live" id="live" hidden>
         <span class="pulse" aria-hidden="true"></span>
         <strong>Live from the hive</strong>
@@ -221,6 +244,7 @@
         <span id="liveExtra"></span>
         <span class="muted" id="liveAgo"></span>
     </div>
+    {%- endif %}
 
     <div class="pillars">
         <div><h3>Vision</h3><p>Queen detection on the live camera with YOLOv8n, on CPU only.</p></div>
@@ -302,7 +326,11 @@
 <footer class="footer">
     <div>
         <strong>BeeHive Monitoring</strong>
-        <p>Contact: <a href="mailto:saba.mustafa@autuni.ac.nz">saba.mustafa@autuni.ac.nz</a></p>
+        <p class="contact">
+            <span>Contact:</span>
+            <span><a href="mailto:mahsa.mohaghegh@aut.ac.nz">mahsa.mohaghegh@aut.ac.nz</a><br>
+            <a href="mailto:saba.mustafa@autuni.ac.nz">saba.mustafa@autuni.ac.nz</a></span>
+        </p>
     </div>
     <div class="support">
         <p class="muted">Parts of this work are supported by</p>
@@ -312,12 +340,17 @@
             <li>ECMS summer development funding</li>
         </ul>
         <p class="muted">Ngā mihi nui.</p>
+        {%- if ga_id %}
+        <p class="muted">This site uses Google Analytics to count visits. No personal details are collected.</p>
+        {%- endif %}
     </div>
 </footer>
 
+{%- if not static_site %}
 <script>
     window.HIVE_STATUS_URL = "{{ url_for('api.hive_status', hive_id=hive.id) if hive else '' }}";
 </script>
-<script src="{{ url_for('static', filename='js/home.js') }}"></script>
+{%- endif %}
+<script src="{{ asset('js/home.js') }}"></script>
 </body>
 </html>

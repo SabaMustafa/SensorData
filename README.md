@@ -97,6 +97,19 @@ If you set the project up again from scratch:
 **Windows firewall:** the first time `run.py` starts, allow Python on *private networks*,
 otherwise the Pi cannot reach port 5000.
 
+## 3. Publish the home page (GitHub Pages)
+
+Only the home page goes online. The dashboard, the API and the hive data stay on this PC.
+
+1. On GitHub: **Settings → Pages → Source: GitHub Actions**.
+2. Optional, Google Analytics: **Settings → Secrets and variables → Actions → Variables**,
+   add `GA_MEASUREMENT_ID` with your GA4 ID (`G-XXXXXXXXXX`).
+3. Push to `main`, or run **Actions → Publish home page → Run workflow**.
+   The site appears at `https://<user>.github.io/<repo>/`.
+
+To preview it locally: `python build_site.py`, then open `_site/index.html`.
+To use Google Analytics on the Flask page too, set `GA_MEASUREMENT_ID` in `.env`.
+
 ## API reference (v1)
 
 | Method | Endpoint | Purpose |

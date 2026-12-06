@@ -10,7 +10,8 @@ dashboard_bp = Blueprint("dashboard", __name__)
 def home():
     # Landing page: who we are, the research and the publications
     hive = Hive.query.order_by(Hive.id).first()
-    return render_template("home.html", hive=hive, title=current_app.config["DASHBOARD_TITLE"])
+    return render_template("home.html", hive=hive, title=current_app.config["DASHBOARD_TITLE"],
+                           ga_id=current_app.config["GA_MEASUREMENT_ID"])
 
 
 @dashboard_bp.route("/dashboard")

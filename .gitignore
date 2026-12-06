@@ -30,3 +30,6 @@ data/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Static home page build (build_site.py)
+_site/
