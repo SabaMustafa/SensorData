@@ -117,20 +117,30 @@ To use Google Analytics on the Flask page too, set `GA_MEASUREMENT_ID` in `.env`
 
 ## API reference (v1)
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET  | `/api/v1/health` | Server is running |
-| GET  | `/api/v1/hives` | List hives |
-| GET  | `/api/v1/hives/1/status` | Latest sensors, queen status, camera state |
-| POST | `/api/v1/hives/1/readings` | Pi sends readings (header `X-API-Key`) |
-| GET  | `/api/v1/hives/1/readings?hours=24` | History for charts |
-| GET  | `/api/v1/hives/1/queen/events?hours=24` | When the queen was seen on the live camera |
-| POST | `/api/v1/detect` | Queen detection on one image (JSON base64 or file upload) |
-| POST | `/api/v1/hives/1/audio-analysis` | bee-node sends audio analysis results (header `X-API-Key`) |
-| GET  | `/api/v1/hives/1/audio-analysis?hours=24` | Audio analysis history |
-| PUT  | `/api/v1/hives/1/recordings/<file>.WAV` | bee-node uploads one WAV recording (header `X-API-Key`) |
-| GET  | `/api/v1/hives/1/recordings?hours=24` | List of recordings |
-| GET  | `/api/v1/hives/1/recordings/<file>.WAV` | Download / play one recording |
+Who may use it: **open** = anyone, **user** = signed in (website cookie or app token
+`Authorization: Bearer <token>`), **admin** = signed-in admin, **pi** = header `X-API-Key`.
+
+| Method | Endpoint | Who | Purpose |
+|---|---|---|---|
+| GET  | `/api/v1/health` | open | Server is running |
+| GET  | `/api/v1/hives/1/public` | open | A few live numbers for the public home page |
+| GET  | `/api/v1/hives` | user | List hives |
+| GET  | `/api/v1/hives/1/status` | user | Latest sensors, queen status, camera state |
+| POST | `/api/v1/hives/1/readings` | pi | Pi sends readings |
+| GET  | `/api/v1/hives/1/readings?hours=24` | user | History for charts |
+| GET  | `/api/v1/hives/1/queen/events?hours=24` | user | When the queen was seen on the live camera |
+| POST | `/api/v1/detect` | user | Queen detection on one image (JSON base64 or file upload) |
+| POST | `/api/v1/hives/1/audio-analysis` | pi | bee-node sends audio analysis results |
+| GET  | `/api/v1/hives/1/audio-analysis?hours=24` | user | Audio analysis history |
+| PUT  | `/api/v1/hives/1/recordings/<file>.WAV` | pi | bee-node uploads one WAV recording |
+| GET  | `/api/v1/hives/1/recordings?hours=24` | user | List of recordings |
+| GET  | `/api/v1/hives/1/recordings/<file>.WAV` | user | Download / play one recording |
+| GET  | `/api/v1/hives/1/settings` | user or pi | Recordings switch and disk use |
+| PUT  | `/api/v1/hives/1/settings` | admin | Turn receiving recordings on or off |
+| GET  | `/video_feed/1`, `/snapshot/1.jpg` | user | Live video and one still picture |
+
+Website pages: `/` (home) is open; `/dashboard`, `/hives/1` and `/mobile` send you to
+`/login` first. Sign in with the same username or email and password as the mobile app.
 
 **Accounts** (shared by the website and the mobile app; code in `app/accounts/`):
 

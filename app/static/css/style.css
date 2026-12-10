@@ -220,3 +220,43 @@ body {
 @media (max-width: 420px) {
     .tiles { grid-template-columns: 1fr 1fr; }
 }
+
+/* Sign-in page and signed-in user in the header */
+.login-page { display: flex; justify-content: center; padding: 48px 16px; }
+.login-card { width: 100%; max-width: 400px; }
+.field { display: block; margin-bottom: 14px; }
+.field span { display: block; font-size: 14px; color: #4b5563; margin-bottom: 4px; }
+.field input {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 15px;
+    border: 1px solid #cfd6dd;
+    border-radius: 8px;
+}
+.field input:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #2563eb; }
+.form-error { color: #b91c1c; background: #fde8e8; padding: 8px 12px; border-radius: 6px; margin-bottom: 14px; }
+.btn-primary {
+    width: 100%;
+    padding: 11px;
+    font-size: 15px;
+    font-weight: 600;
+    color: white;
+    background: #2563eb;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.btn-primary:hover { background: #1d4ed8; }
+.nav-user { color: #d0d7de; margin-left: 18px; font-size: 15px; }
+.nav-user form { display: inline; }
+.link-button {
+    background: none;
+    border: none;
+    padding: 0;
+    margin-left: 10px;
+    color: #d0d7de;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.link-button:hover { color: #fff; }

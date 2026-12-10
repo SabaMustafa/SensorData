@@ -1,23 +1,27 @@
 """
 JSON API (version 1), mounted at /api/v1.
 
-Used by the web dashboard, the Raspberry Pi and, later, the mobile app.
+Used by the web dashboard, the Raspberry Pi and the mobile app.
 
-  GET  /health                         server is running
-  GET  /hives                          list hives
-  GET  /hives/<id>                     one hive
-  GET  /hives/<id>/status              latest sensors + queen + camera (dashboard polls this)
-  POST /hives/<id>/readings            Pi sends sensor readings (needs X-API-Key)
-  GET  /hives/<id>/readings?hours=24   sensor history for charts
-  GET  /hives/<id>/queen/events        queen seen / not seen history
-  POST /hives/<id>/audio-analysis      Pi sends audio analysis results (needs X-API-Key)
-  GET  /hives/<id>/audio-analysis      analysis history
-  PUT  /hives/<id>/recordings/<file>   Pi uploads one WAV recording (needs X-API-Key)
-  GET  /hives/<id>/recordings          list of recordings
-  GET  /hives/<id>/recordings/<file>   download / play one recording
-  GET  /hives/<id>/settings            recordings on/off switch and disk use
-  PUT  /hives/<id>/settings            change the switch (dashboard)
-  POST /detect                         queen detection on one uploaded image
+Who may call what:  [open] anyone   [user] signed-in user   [admin] admin
+                    [pi] the hive's X-API-Key
+
+  GET  /health                         [open]  server is running
+  GET  /hives/<id>/public              [open]  small live reading for the public home page
+  GET  /hives                          [user]  list hives
+  GET  /hives/<id>                     [user]  one hive
+  GET  /hives/<id>/status              [user]  latest sensors + queen + camera (dashboard polls this)
+  POST /hives/<id>/readings            [pi]    Pi sends sensor readings
+  GET  /hives/<id>/readings?hours=24   [user]  sensor history for charts
+  GET  /hives/<id>/queen/events        [user]  queen seen / not seen history
+  POST /hives/<id>/audio-analysis      [pi]    Pi sends audio analysis results
+  GET  /hives/<id>/audio-analysis      [user]  analysis history
+  PUT  /hives/<id>/recordings/<file>   [pi]    Pi uploads one WAV recording
+  GET  /hives/<id>/recordings          [user]  list of recordings
+  GET  /hives/<id>/recordings/<file>   [user]  download / play one recording
+  GET  /hives/<id>/settings            [user or pi]  recordings on/off switch and disk use
+  PUT  /hives/<id>/settings            [admin] change the switch (dashboard)
+  POST /detect                         [user]  queen detection on one uploaded image
 """
 import base64
 import os
@@ -30,6 +34,7 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from sqlalchemy import func
 from werkzeug.exceptions import HTTPException
 
+from ..accounts.routes import admin_required, login_required, signed_in_user
 from ..extensions import db
 from ..models import (
     AudioAnalysis,
@@ -97,12 +102,14 @@ def health():
 
 
 @api_bp.get("/hives")
+@login_required
 def list_hives():
     hives = Hive.query.order_by(Hive.id).all()
     return jsonify({"hives": [h.to_dict() for h in hives]})
 
 
 @api_bp.get("/hives/<int:hive_id>")
+@login_required
 def get_hive(hive_id):
     return jsonify(get_hive_or_404(hive_id).to_dict())
 
@@ -110,19 +117,41 @@ def get_hive(hive_id):
 # ---------------------------------------------------------------------
 # Live status (dashboard and mobile app poll this every few seconds)
 # ---------------------------------------------------------------------
-@api_bp.get("/hives/<int:hive_id>/status")
-def hive_status(hive_id):
-    hive = get_hive_or_404(hive_id)
-
+def _latest_reading(hive):
+    """The newest reading, and whether the Pi counts as online."""
     latest = (
         SensorReading.query.filter_by(hive_id=hive.id)
         .order_by(SensorReading.recorded_at.desc())
         .first()
     )
     offline_after = current_app.config["SENSOR_OFFLINE_AFTER_SECONDS"]
-    sensors_online = bool(
-        latest and (utcnow() - latest.received_at).total_seconds() <= offline_after
-    )
+    online = bool(latest and (utcnow() - latest.received_at).total_seconds() <= offline_after)
+    return latest, online
+
+
+@api_bp.get("/hives/<int:hive_id>/public")
+def hive_public(hive_id):
+    """The only hive data anyone may see: a few numbers for the public home
+    page, and only while the Pi is online. No video, queen, audio or history."""
+    hive = get_hive_or_404(hive_id)
+    latest, online = _latest_reading(hive)
+    shown = None
+    if online:
+        extra = latest.extra or {}
+        shown = {
+            "recorded_at": iso(latest.recorded_at),
+            "temperature_c": latest.temperature_c,
+            "humidity_pct": latest.humidity_pct,
+            "extra": {"pressure_hpa": extra["pressure_hpa"]} if "pressure_hpa" in extra else {},
+        }
+    return jsonify({"sensors": {"online": online, "latest": shown}})
+
+
+@api_bp.get("/hives/<int:hive_id>/status")
+@login_required
+def hive_status(hive_id):
+    hive = get_hive_or_404(hive_id)
+    latest, sensors_online = _latest_reading(hive)
 
     last_seen = (
         QueenEvent.query.filter_by(hive_id=hive.id, queen_present=True)
@@ -290,6 +319,7 @@ def _downsample(rows, max_points):
 
 
 @api_bp.get("/hives/<int:hive_id>/readings")
+@login_required
 def reading_history(hive_id):
     hive = get_hive_or_404(hive_id)
 
@@ -317,6 +347,7 @@ def reading_history(hive_id):
 
 
 @api_bp.get("/hives/<int:hive_id>/queen/events")
+@login_required
 def queen_events(hive_id):
     hive = get_hive_or_404(hive_id)
     hours = request.args.get("hours", default=24, type=float)
@@ -408,6 +439,7 @@ def add_audio_analysis(hive_id):
 
 
 @api_bp.get("/hives/<int:hive_id>/audio-analysis")
+@login_required
 def audio_analysis_history(hive_id):
     hive = get_hive_or_404(hive_id)
     hours = request.args.get("hours", default=24, type=float)
@@ -458,11 +490,16 @@ def _audio_settings(hive):
 
 @api_bp.get("/hives/<int:hive_id>/settings")
 def hive_settings(hive_id):
-    """The Pi can check this before sending a recording, to save bandwidth."""
-    return jsonify(_audio_settings(get_hive_or_404(hive_id)))
+    """The Pi can check this before sending a recording, to save bandwidth.
+    Allowed for the Pi (its key) and for signed-in users."""
+    hive = get_hive_or_404(hive_id)
+    if signed_in_user() is None:
+        require_api_key(hive)
+    return jsonify(_audio_settings(hive))
 
 
 @api_bp.put("/hives/<int:hive_id>/settings")
+@admin_required
 def update_hive_settings(hive_id):
     hive = get_hive_or_404(hive_id)
     payload = request.get_json(silent=True)
@@ -534,6 +571,7 @@ def put_recording(hive_id, filename):
 
 
 @api_bp.get("/hives/<int:hive_id>/recordings")
+@login_required
 def list_recordings(hive_id):
     hive = get_hive_or_404(hive_id)
     hours = request.args.get("hours", default=24, type=float)
@@ -550,6 +588,7 @@ def list_recordings(hive_id):
 
 
 @api_bp.get("/hives/<int:hive_id>/recordings/<filename>")
+@login_required
 def get_recording(hive_id, filename):
     hive = get_hive_or_404(hive_id)
     recording = AudioRecording.query.filter_by(hive_id=hive.id, filename=filename).first()
@@ -585,6 +624,7 @@ def _read_image():
 
 
 @api_bp.post("/detect")
+@login_required
 def detect():
     detector = current_app.extensions.get("queen_detector")
     if detector is None:

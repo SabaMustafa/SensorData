@@ -1,5 +1,9 @@
 from flask import Blueprint, Response, abort, current_app
 
+from ..accounts.routes import login_required
+
+# The video is for signed-in users only: the website sends its cookie
+# with the <img>, and the mobile app sends its token.
 streaming_bp = Blueprint("streaming", __name__)
 
 
@@ -25,12 +29,14 @@ def _mjpeg(camera):
 
 
 @streaming_bp.route("/video_feed/<int:hive_id>")
+@login_required
 def video_feed(hive_id):
     camera = _camera_or_404(hive_id)
     return Response(_mjpeg(camera), mimetype="multipart/x-mixed-replace; boundary=frame")
 
 
 @streaming_bp.route("/snapshot/<int:hive_id>.jpg")
+@login_required
 def snapshot(hive_id):
     camera = _camera_or_404(hive_id)
     _, jpeg = camera.wait_for_frame(-1, timeout=5.0)

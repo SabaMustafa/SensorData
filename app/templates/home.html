@@ -348,7 +348,8 @@
 
 {%- if not static_site %}
 <script>
-    window.HIVE_STATUS_URL = "{{ url_for('api.hive_status', hive_id=hive.id) if hive else '' }}";
+    // Public: only a few numbers, the rest of the hive data needs sign-in
+    window.HIVE_STATUS_URL = "{{ url_for('api.hive_public', hive_id=hive.id) if hive else '' }}";
 </script>
 {%- endif %}
 <script src="{{ asset('js/home.js') }}"></script>

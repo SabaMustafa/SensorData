@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 from dotenv import load_dotenv
 
@@ -54,7 +55,22 @@ class Config:
     # ---------------------------------------------------------
     # Flask
     # ---------------------------------------------------------
-    SECRET_KEY = os.getenv("SECRET_KEY", "change-me-in-env-file")
+    # Signs the app's sign-in passes and the website's cookie. It must be
+    # secret: anyone who knows it could pretend to be any user. Without one
+    # in .env a random key is made at each start (everyone is signed out
+    # when the server restarts).
+    SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+    if not SECRET_KEY or SECRET_KEY.startswith("change-me"):
+        import secrets
+
+        print("WARNING: no SECRET_KEY in .env; using a temporary one.", flush=True)
+        SECRET_KEY = secrets.token_hex(32)
+
+    # Website sign-in cookie: kept for 30 days, never readable by page
+    # scripts, and not sent along when another website makes the request.
+    PERMANENT_SESSION_LIFETIME = timedelta(days=30)
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
 
     # ---------------------------------------------------------
     # Database: see database_url() above
@@ -142,6 +158,7 @@ class Config:
 
 class TestConfig(Config):
     TESTING = True
+    SECRET_KEY = "test-only-secret"
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SQLALCHEMY_ENGINE_OPTIONS = {}  # tests never touch PostgreSQL
     CAMERA_ENABLED = False

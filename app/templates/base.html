@@ -19,6 +19,14 @@
                class="{{ 'active' if request.endpoint == 'dashboard.hive_dashboard' }}">Dashboard</a>
             <a href="{{ url_for('dashboard.mobile') }}"
                class="{{ 'active' if request.endpoint == 'dashboard.mobile' }}">Mobile camera</a>
+            {% if g.user %}
+            <span class="nav-user">
+                {{ g.user.username or g.user.name }}
+                <form method="post" action="{{ url_for('pages.logout') }}">
+                    <button type="submit" class="link-button">Sign out</button>
+                </form>
+            </span>
+            {% endif %}
         </nav>
     </header>
 

@@ -17,12 +17,14 @@ def create_app(config_class=Config):
 
     db.init_app(app)
 
+    from .accounts.pages import pages_bp
     from .accounts.routes import accounts_bp
     from .api.routes import api_bp
     from .dashboard.routes import dashboard_bp
     from .streaming.routes import streaming_bp
 
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(pages_bp)  # website sign-in / sign-out
     app.register_blueprint(streaming_bp)
     app.register_blueprint(api_bp, url_prefix="/api/v1")
     app.register_blueprint(accounts_bp, url_prefix="/api/v1")

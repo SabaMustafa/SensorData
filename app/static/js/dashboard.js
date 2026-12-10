@@ -22,6 +22,15 @@
         return new Date(isoString).toLocaleString();
     }
 
+    // Signed out (session ended or account blocked): go to the sign-in page
+    function checkSignedIn(res) {
+        if (res.status === 401) {
+            window.location.href = LOGIN_URL;
+            throw new Error("signed out");
+        }
+        return res;
+    }
+
     function setBadge(el, text, kind) {
         el.textContent = text;
         el.className = "badge" + (kind ? " badge-" + kind : "");
@@ -96,7 +105,7 @@
         const sw = $("recordingsSwitch");
         if (!savingSwitch) {
             sw.checked = audio.recordings_enabled;
-            sw.disabled = false;
+            sw.disabled = !IS_ADMIN; // only admins may change it
         }
         $("audioUsed").textContent = fmtBytes(audio.used_bytes) +
             (audio.limit_bytes ? " of " + fmtBytes(audio.limit_bytes) : "");
@@ -118,22 +127,24 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ recordings_enabled: sw.checked }),
             });
-            if (!res.ok) throw new Error(res.status);
+            checkSignedIn(res);
+            if (res.status === 403) throw new Error("Only an admin can change this switch.");
+            if (!res.ok) throw new Error("Could not save the switch. Is the server running?");
             savingSwitch = false;
             renderAudio(await res.json());
         } catch (err) {
             sw.checked = !sw.checked; // put it back: the change was not saved
             $("audioError").style.display = "block";
-            $("audioError").textContent = "Could not save the switch. Is the server running?";
+            $("audioError").textContent = err.message;
         } finally {
             savingSwitch = false;
-            sw.disabled = false;
+            sw.disabled = !IS_ADMIN;
         }
     });
 
     async function loadStatus() {
         try {
-            const res = await fetch(statusUrl);
+            const res = checkSignedIn(await fetch(statusUrl));
             if (!res.ok) throw new Error(res.status);
             renderStatus(await res.json());
         } catch (e) {
@@ -181,7 +192,7 @@
 
     async function loadHistory() {
         try {
-            const res = await fetch(historyUrl(historyHours));
+            const res = checkSignedIn(await fetch(historyUrl(historyHours)));
             if (!res.ok) throw new Error(res.status);
             const data = await res.json();
 

@@ -72,6 +72,7 @@
                 </ul>
                 <div class="muted" style="margin-top:8px">
                     When off, the Pi's WAV files are refused. Audio analysis results still arrive.
+                    {% if not is_admin %}Only an admin can change this switch.{% endif %}
                 </div>
                 <div id="audioError" class="highlight-box" style="display:none"></div>
             </div>
@@ -140,6 +141,8 @@
 <script>
     window.HIVE_ID = {{ hive.id }};
     window.API_BASE = "/api/v1";
+    window.IS_ADMIN = {{ 'true' if is_admin else 'false' }};
+    window.LOGIN_URL = "{{ url_for('pages.login', next=request.path) }}";
 </script>
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}

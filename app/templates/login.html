@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in | {{ title }}{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <div class="card login-card">
+        <div class="card-header">Sign in</div>
+        <div class="card-body">
+            <p class="muted">Use the same account as the BeeHive Monitoring mobile app.</p>
+
+            <form method="post" action="{{ url_for('pages.login') }}">
+                <input type="hidden" name="next" value="{{ next_page }}">
+
+                <label class="field">
+                    <span>Username or email</span>
+                    <input name="login" value="{{ typed }}" autocomplete="username"
+                           autocapitalize="none" spellcheck="false" required autofocus>
+                </label>
+
+                <label class="field">
+                    <span>Password</span>
+                    <input name="password" type="password" autocomplete="current-password" required>
+                </label>
+
+                {% if error %}
+                <div class="form-error" role="alert">{{ error }}</div>
+                {% endif %}
+
+                <button type="submit" class="btn-primary">Sign in</button>
+            </form>
+
+            <p class="muted" style="margin-top:14px">
+                No account yet? Create one in the mobile app. An admin approves new accounts.
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

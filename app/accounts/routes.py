@@ -8,12 +8,15 @@ Account API, mounted at /api/v1 next to the hive API.
   POST   /admin/users/<id>/status      admin: approve or block
   DELETE /admin/users/<id>             admin: delete
 
-The token is a signed pass. Send it with every request as
-  Authorization: Bearer <token>
+Two ways to be signed in, both checked on every request:
+  - the mobile app sends its token (a signed pass) as
+        Authorization: Bearer <token>
+  - the website keeps the user's id in its signed session cookie
+    (set by the sign-in page in pages.py).
 """
 from functools import wraps
 
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, redirect, request, session, url_for
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy.exc import IntegrityError
 
@@ -36,13 +39,20 @@ def make_token(user):
 
 
 def signed_in_user():
-    """The approved user who sent this request, or None."""
+    """The approved user who sent this request (app token or website
+    cookie), or None. Checked against the database every time, so a
+    blocked or deleted account loses access at once."""
     header = request.headers.get("Authorization", "")
-    if not header.startswith("Bearer "):
-        return None
-    try:
-        user_id = _tokens().loads(header.removeprefix("Bearer "), max_age=TOKEN_LIFETIME_SECONDS)
-    except BadSignature:
+    if header.startswith("Bearer "):
+        try:
+            user_id = _tokens().loads(
+                header.removeprefix("Bearer "), max_age=TOKEN_LIFETIME_SECONDS
+            )
+        except BadSignature:
+            return None
+    else:
+        user_id = session.get("user_id")
+    if not isinstance(user_id, int):
         return None
     user = db.session.get(User, user_id)
     return user if user and user.status == "approved" else None
@@ -75,6 +85,20 @@ def admin_required(view):
             return _error("Please sign in again", 401)
         if not g.user.is_admin:
             return _error("Admins only", 403)
+        return view(*args, **kwargs)
+
+    return check_first
+
+
+def page_login_required(view):
+    """For website pages: sends visitors who are not signed in to the
+    sign-in page, and back here afterwards."""
+
+    @wraps(view)
+    def check_first(*args, **kwargs):
+        g.user = signed_in_user()
+        if g.user is None:
+            return redirect(url_for("pages.login", next=request.full_path.rstrip("?")))
         return view(*args, **kwargs)
 
     return check_first
