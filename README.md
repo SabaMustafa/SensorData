@@ -127,6 +127,20 @@ To use Google Analytics on the Flask page too, set `GA_MEASUREMENT_ID` in `.env`
 | GET  | `/api/v1/hives/1/recordings?hours=24` | List of recordings |
 | GET  | `/api/v1/hives/1/recordings/<file>.WAV` | Download / play one recording |
 
+**Accounts** (shared by the website and the mobile app; code in `app/accounts/`):
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST   | `/api/v1/auth/signup` | Ask for an account (name, username, email, password); an admin approves it |
+| POST   | `/api/v1/auth/login` | Sign in with `login` (username or email) and `password`; returns a token |
+| GET    | `/api/v1/auth/me` | The signed-in user, plus a fresh token (header `Authorization: Bearer <token>`) |
+| GET    | `/api/v1/admin/users` | Admin: list accounts |
+| POST   | `/api/v1/admin/users/<id>/status` | Admin: `{"status": "approved"}` or `"blocked"` |
+| DELETE | `/api/v1/admin/users/<id>` | Admin: delete an account |
+
+Create the first admin with `python manage_users.py create-admin`
+(also: `list`, `approve`, `block`, `username`; run it without arguments for help).
+
 Readings already stored for the same hive and `recorded_at` are skipped, so a
 sender that retries after a dropped connection never stores a reading twice.
 Recordings are saved under `instance/audio/<hive id>/` (`AUDIO_DIR` in `.env`).

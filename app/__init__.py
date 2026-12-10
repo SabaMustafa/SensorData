@@ -3,6 +3,7 @@ import os
 from flask import Flask
 
 from config import Config
+from .accounts.models import add_missing_columns
 from .extensions import db
 from .models import Hive, QueenEvent, hash_api_key
 from .services.camera import HiveCamera
@@ -16,6 +17,7 @@ def create_app(config_class=Config):
 
     db.init_app(app)
 
+    from .accounts.routes import accounts_bp
     from .api.routes import api_bp
     from .dashboard.routes import dashboard_bp
     from .streaming.routes import streaming_bp
@@ -23,9 +25,11 @@ def create_app(config_class=Config):
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(streaming_bp)
     app.register_blueprint(api_bp, url_prefix="/api/v1")
+    app.register_blueprint(accounts_bp, url_prefix="/api/v1")
 
     with app.app_context():
-        db.create_all()
+        db.create_all()  # makes any missing tables, including users
+        add_missing_columns()  # adds new columns to an older users table
         _ensure_default_hive(app)
 
     # Shared services, available in routes as current_app.extensions[...]
