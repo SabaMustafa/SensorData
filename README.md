@@ -52,6 +52,11 @@ python run.py
 
 Open http://localhost:5000. Without a camera configured you will see the demo video.
 
+**Database:** with `DB_PASSWORD` set in `.env`, the server uses PostgreSQL
+(database `hivewatch` on this computer, which must be running); without it, the
+SQLite file `instance/beehive.db`. On a new database, create the first admin with
+`python manage_users.py create-admin`.
+
 **Test without the Pi** — in a second terminal, send simulated sensor data:
 
 ```bash

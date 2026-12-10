@@ -15,6 +15,41 @@ def _bool(name, default):
     return value.strip().lower() in ("1", "true", "yes", "on")
 
 
+SQLITE_URL = "sqlite:///" + os.path.join(BASE_DIR, "instance", "beehive.db")
+
+
+def database_url(env):
+    """Where the data is kept, chosen from the settings in .env:
+
+    1. DATABASE_URL, a full address (hosting services give you one), or
+    2. DB_PASSWORD (+ optional DB_NAME, DB_USER, DB_HOST, DB_PORT):
+       PostgreSQL on this computer. The password may contain any characters.
+    3. Neither: the SQLite file instance/beehive.db.
+    """
+    url = (env.get("DATABASE_URL") or "").strip()
+    if url:
+        # Hosting services often write postgres://; SQLAlchemy needs the driver name.
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix):]
+        return url
+
+    password = env.get("DB_PASSWORD") or ""
+    if password:
+        from sqlalchemy.engine import URL
+
+        return URL.create(
+            "postgresql+psycopg",
+            username=env.get("DB_USER") or "postgres",
+            password=password,
+            host=env.get("DB_HOST") or "localhost",
+            port=int(env.get("DB_PORT") or 5432),
+            database=env.get("DB_NAME") or "hivewatch",
+        ).render_as_string(hide_password=False)
+
+    return SQLITE_URL
+
+
 class Config:
     # ---------------------------------------------------------
     # Flask
@@ -22,15 +57,16 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "change-me-in-env-file")
 
     # ---------------------------------------------------------
-    # Database
-    # SQLite now. To move to PostgreSQL later, only change DATABASE_URL, e.g.
-    # postgresql+psycopg://user:password@localhost/beehive
+    # Database: see database_url() above
     # ---------------------------------------------------------
-    SQLALCHEMY_DATABASE_URI = os.getenv(
-        "DATABASE_URL",
-        "sqlite:///" + os.path.join(BASE_DIR, "instance", "beehive.db"),
-    )
+    SQLALCHEMY_DATABASE_URI = database_url(os.environ)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Give up after 5 seconds if PostgreSQL is not running (SQLite ignores this).
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {"connect_args": {"connect_timeout": 5}}
+        if SQLALCHEMY_DATABASE_URI.startswith("postgresql")
+        else {}
+    )
 
     # ---------------------------------------------------------
     # Default hive (created automatically on first start)
@@ -107,6 +143,7 @@ class Config:
 class TestConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    SQLALCHEMY_ENGINE_OPTIONS = {}  # tests never touch PostgreSQL
     CAMERA_ENABLED = False
     DETECTION_ENABLED = False
     DEFAULT_HIVE_API_KEY = "test-key"
