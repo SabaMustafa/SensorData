@@ -91,7 +91,7 @@
     }
 
     // ------------------------------------------------------------
-    // Pi health (the Pi reports every 5 minutes)
+    // Pi health (the Pi reports every 15 minutes)
     // ------------------------------------------------------------
     function duration(seconds) {
         if (seconds === null || seconds === undefined) return "--";

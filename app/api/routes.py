@@ -21,7 +21,7 @@ Who may call what:  [open] anyone   [user] signed-in user   [admin] admin
   GET  /hives/<id>/recordings/<file>   [user]  download / play one recording
   GET  /hives/<id>/settings            [user or pi]  recordings on/off switch and disk use
   PUT  /hives/<id>/settings            [admin] change the switch (dashboard)
-  POST /hives/<id>/health              [pi]    Pi sends a health report (every 5 minutes)
+  POST /hives/<id>/health              [pi]    Pi sends a health report (every 15 minutes)
   GET  /hives/<id>/health              [user]  latest health report and its warnings
   POST /detect                         [user]  queen detection on one uploaded image
 """
