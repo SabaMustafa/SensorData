@@ -21,6 +21,8 @@ Who may call what:  [open] anyone   [user] signed-in user   [admin] admin
   GET  /hives/<id>/recordings/<file>   [user]  download / play one recording
   GET  /hives/<id>/settings            [user or pi]  recordings on/off switch and disk use
   PUT  /hives/<id>/settings            [admin] change the switch (dashboard)
+  POST /hives/<id>/health              [pi]    Pi sends a health report (every 5 minutes)
+  GET  /hives/<id>/health              [user]  latest health report and its warnings
   POST /detect                         [user]  queen detection on one uploaded image
 """
 import base64
@@ -41,6 +43,7 @@ from ..models import (
     AudioRecording,
     Hive,
     HiveSettings,
+    PiHealthReport,
     QueenEvent,
     SensorReading,
     iso,
@@ -187,6 +190,7 @@ def hive_status(hive_id):
         "queen": queen,
         "camera": camera_info,
         "audio": _audio_settings(hive),
+        "pi_health": _pi_health(hive),
     })
 
 
@@ -510,6 +514,142 @@ def update_hive_settings(hive_id):
     settings.recordings_enabled = payload["recordings_enabled"]
     db.session.commit()
     return jsonify(_audio_settings(hive))
+
+
+# ---------------------------------------------------------------------
+# Pi health reports
+# ---------------------------------------------------------------------
+MAX_HEALTH_REPORT_BYTES = 20_000
+
+
+def _age_seconds(iso_string):
+    """Seconds since an ISO time from the Pi, or None if missing or unreadable."""
+    if not iso_string:
+        return None
+    try:
+        moment = datetime.fromisoformat(str(iso_string).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - moment).total_seconds()
+
+
+def _ago(seconds):
+    if seconds < 3600:
+        return f"{max(seconds, 0) / 60:.0f} min"
+    if seconds < 172800:
+        return f"{seconds / 3600:.0f} h"
+    return f"{seconds / 86400:.0f} days"
+
+
+def _health_warnings(report):
+    """What needs attention in one report, worst first: [(level, message)]."""
+    warnings = []
+
+    disk = report.get("disk") or {}
+    free_pct = disk.get("free_pct")
+    if isinstance(free_pct, (int, float)):
+        if free_pct < 10:
+            warnings.append(("critical", f"Pi storage almost full: {free_pct:.0f}% free"))
+        elif free_pct < 20:
+            warnings.append(("warning", f"Pi storage getting full: {free_pct:.0f}% free"))
+
+    drive = report.get("drive") or {}
+    if drive.get("enabled", True):
+        pending = drive.get("pending") or 0
+        failed = drive.get("failed") or 0
+        last_ok = _age_seconds(drive.get("last_upload_utc"))
+        # The Pi uploads on a schedule (every 6 h, say), so a quiet spell is
+        # normal. Two missed slots, and at least a day, is not.
+        interval_h = drive.get("interval_hours")
+        if not isinstance(interval_h, (int, float)) or interval_h <= 0:
+            interval_h = 6
+        overdue_s = max(24, 2 * interval_h) * 3600
+        stopped = pending and (
+            (last_ok is not None and last_ok > overdue_s)
+            # Never uploaded since this was installed, and uploads are failing
+            or (last_ok is None and failed)
+        )
+        if stopped:
+            since = f"last upload {_ago(last_ok)} ago" if last_ok is not None else "uploads failing"
+            warnings.append(("critical",
+                             f"Google Drive uploads have stopped ({since}, {pending} files waiting)"))
+        elif failed:
+            warnings.append(("warning", f"{failed} Google Drive uploads failed and will be retried"))
+
+    temp = report.get("cpu_temp_c")
+    if isinstance(temp, (int, float)):
+        if temp >= 80:
+            warnings.append(("critical", f"Pi is overheating: {temp:.0f} °C"))
+        elif temp >= 70:
+            warnings.append(("warning", f"Pi is running hot: {temp:.0f} °C"))
+
+    wifi = report.get("wifi") or {}
+    signal = wifi.get("signal_dbm")
+    if isinstance(signal, (int, float)) and signal < -80:
+        warnings.append(("warning", f"Weak Wi-Fi signal: {signal:.0f} dBm"))
+
+    sensors = report.get("sensors") or {}
+    if sensors.get("error"):
+        warnings.append(("warning", f"Sensor problem: {sensors['error']}"[:200]))
+    if sensors.get("available") is False:
+        warnings.append(("warning", "No sensors are responding"))
+
+    order = {"critical": 0, "warning": 1}
+    return sorted(warnings, key=lambda w: order[w[0]])
+
+
+def _pi_health(hive):
+    """The latest report and what to show on the dashboard."""
+    row = (
+        PiHealthReport.query.filter_by(hive_id=hive.id)
+        .order_by(PiHealthReport.received_at.desc())
+        .first()
+    )
+    if row is None:
+        return {"level": "unknown", "reporting": False, "received_at": None,
+                "warnings": [], "report": None}
+
+    age = (utcnow() - row.received_at).total_seconds()
+    reporting = age <= current_app.config["PI_HEALTH_STALE_MINUTES"] * 60
+    warnings = _health_warnings(row.report)
+    if not reporting:
+        warnings.insert(0, ("critical",
+                            f"The Pi has not reported for {_ago(age)}: no internet, or switched off"))
+    level = warnings[0][0] if warnings else "ok"
+    return {
+        "level": level,
+        "reporting": reporting,
+        "received_at": iso(row.received_at),
+        "warnings": [{"level": lvl, "message": msg} for lvl, msg in warnings],
+        "report": row.report,
+    }
+
+
+@api_bp.post("/hives/<int:hive_id>/health")
+def add_health_report(hive_id):
+    hive = get_hive_or_404(hive_id)
+    require_api_key(hive)
+    if (request.content_length or 0) > MAX_HEALTH_REPORT_BYTES:
+        raise ApiError("Health report is too large", 413)
+    report = request.get_json(silent=True)
+    if not isinstance(report, dict) or not report:
+        raise ApiError("Send the health report as a JSON object")
+
+    db.session.add(PiHealthReport(hive_id=hive.id, report=report))
+    cutoff = utcnow() - timedelta(days=current_app.config["PI_HEALTH_KEEP_DAYS"])
+    PiHealthReport.query.filter(
+        PiHealthReport.hive_id == hive.id, PiHealthReport.received_at < cutoff
+    ).delete(synchronize_session=False)
+    db.session.commit()
+    return jsonify({"saved": True, "warnings": [m for _, m in _health_warnings(report)]}), 201
+
+
+@api_bp.get("/hives/<int:hive_id>/health")
+@login_required
+def get_health_report(hive_id):
+    return jsonify(_pi_health(get_hive_or_404(hive_id)))
 
 
 @api_bp.put("/hives/<int:hive_id>/recordings/<filename>")

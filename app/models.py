@@ -161,6 +161,20 @@ class AudioAnalysis(db.Model):
         }
 
 
+class PiHealthReport(db.Model):
+    """A short health report the Pi sends every few minutes: free disk,
+    Wi-Fi signal, Google Drive uploads, and so on. Kept as JSON, so the Pi
+    can add fields without a database change."""
+    __tablename__ = "pi_health_reports"
+
+    id = db.Column(db.Integer, primary_key=True)
+    hive_id = db.Column(db.Integer, db.ForeignKey("hives.id"), nullable=False)
+    received_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    report = db.Column(db.JSON, nullable=False)
+
+    __table_args__ = (db.Index("ix_pi_health_hive_time", "hive_id", "received_at"),)
+
+
 class QueenEvent(db.Model):
     """
     One row each time the queen status changes (e.g. SCANNING -> LOCKED).

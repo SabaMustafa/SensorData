@@ -140,6 +140,14 @@ class Config:
     AUDIO_MAX_STORAGE_GB = float(os.getenv("AUDIO_MAX_STORAGE_GB", "5"))
 
     # ---------------------------------------------------------
+    # Pi health reports (the Pi sends one every 5 minutes)
+    # ---------------------------------------------------------
+    # The dashboard warns when no report has arrived for this long
+    PI_HEALTH_STALE_MINUTES = int(os.getenv("PI_HEALTH_STALE_MINUTES", "15"))
+    # Older reports are deleted
+    PI_HEALTH_KEEP_DAYS = int(os.getenv("PI_HEALTH_KEEP_DAYS", "30"))
+
+    # ---------------------------------------------------------
     # Model information shown on the dashboard
     # ---------------------------------------------------------
     MODEL_INFO = {

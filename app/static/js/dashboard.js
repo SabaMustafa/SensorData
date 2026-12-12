@@ -87,6 +87,68 @@
         $("detectionError").textContent = err ? "Detection error: " + err : "";
 
         renderAudio(data.audio);
+        renderHealth(data.pi_health);
+    }
+
+    // ------------------------------------------------------------
+    // Pi health (the Pi reports every 5 minutes)
+    // ------------------------------------------------------------
+    function duration(seconds) {
+        if (seconds === null || seconds === undefined) return "--";
+        const days = Math.floor(seconds / 86400);
+        const hours = Math.floor((seconds % 86400) / 3600);
+        if (days) return `${days} d ${hours} h`;
+        return `${hours} h ${Math.floor((seconds % 3600) / 60)} min`;
+    }
+
+    function renderHealth(health) {
+        if (!health) return;
+        const badge = {
+            ok: ["All good", "green"],
+            warning: ["Needs attention", "orange"],
+            critical: [health.reporting ? "Problem" : "Not reporting", "red"],
+            unknown: ["No report yet", ""],
+        }[health.level] || [health.level, ""];
+        setBadge($("healthBadge"), badge[0], badge[1]);
+
+        const box = $("healthWarnings");
+        box.replaceChildren(...health.warnings.map((w) => {
+            const div = document.createElement("div");
+            div.className = "alert alert-" + w.level;
+            div.textContent = w.message;
+            return div;
+        }));
+
+        $("healthLast").textContent = timeAgo(health.received_at);
+        const r = health.report;
+        if (!r) return;
+
+        const wifi = r.wifi || {};
+        $("healthWifi").textContent = wifi.ssid
+            ? `${wifi.ssid}` + (wifi.signal_dbm !== null && wifi.signal_dbm !== undefined ? ` (${wifi.signal_dbm} dBm)` : "")
+            : "not connected";
+
+        const disk = r.disk || {};
+        $("healthDisk").textContent = disk.free_gb !== undefined
+            ? `${fmt(disk.free_gb)} GB (${fmt(disk.free_pct, 0)}%)` : "--";
+
+        const drive = r.drive || {};
+        if (drive.enabled === false) $("healthDrive").textContent = "off";
+        else $("healthDrive").textContent = `last upload ${timeAgo(drive.last_upload_utc)}` +
+            (drive.pending ? `, ${drive.pending} waiting` : "");
+
+        const q = r.laptop_queue || {};
+        const waiting = (q.readings || 0) + (q.analysis || 0) + (q.recordings || 0);
+        $("healthQueue").textContent = waiting
+            ? `${q.readings || 0} readings, ${q.analysis || 0} analysis, ${q.recordings || 0} recordings`
+            : "nothing";
+        if (r.recordings_to_laptop && r.recordings_to_laptop !== "on") {
+            $("healthQueue").textContent += ` (recordings ${r.recordings_to_laptop})`;
+        }
+
+        $("healthTemp").textContent = r.cpu_temp_c !== null && r.cpu_temp_c !== undefined
+            ? `${fmt(r.cpu_temp_c, 0)} °C` : "--";
+        $("healthUptime").textContent = duration(r.uptime_s);
     }
 
     // ------------------------------------------------------------

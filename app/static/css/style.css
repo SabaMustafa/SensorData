@@ -158,6 +158,17 @@ body {
 }
 .btn:disabled { background: #9ca3af; cursor: default; }
 
+/* Warnings in the Pi health card */
+.alert {
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+.alert-critical { background: #fde8e8; color: #991b1b; border-left: 4px solid #dc2626; }
+.alert-warning { background: #fff3df; color: #92400e; border-left: 4px solid #d97706; }
+
 /* On/off switch (a styled checkbox) */
 .switch-row {
     display: flex;
